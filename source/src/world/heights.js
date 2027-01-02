@@ -1,0 +1,5 @@
+// The heights of the country on their way to the player: sixteen bits each. Every one is written as what is left when it is guessed from its three neighbours that are already known, low bytes first, then high bytes; that packs to a third.
+const zig = d => (d << 1 ^ (d & 32768 ? 65535 : 0)) & 65535, zag = z => z >>> 1 ^ -(z & 1);
+/** H: the heights as whole numbers, n in a row */
+export function packHeights(H, n) { const m = n * n, o = new Uint8Array(m * 2); for (let j = 0, k = 0; j < n; j++) for (let i = 0; i < n; i++, k++) { const g = j ? i ? H[k - 1] + H[k - n] - H[k - n - 1] : H[k - n] : i ? H[k - 1] : 0, z = zig(H[k] - g & 65535); o[k] = z; o[k + m] = z >> 8; } return o; }
+export function unpackHeights(b, n) { const m = n * n, H = new Uint16Array(m); let p = 0; for (let k = 0; k < n; k++) H[k] = p += zag(b[k] | b[k + m] << 8); for (let j = 1, k = n; j < n; j++) { p = H[k] = H[k - n] + zag(b[k] | b[k + m] << 8); k++; for (let i = 1; i < n; i++, k++) H[k] = p = p + H[k - n] - H[k - n - 1] + zag(b[k] | b[k + m] << 8) & 65535; } return H; }

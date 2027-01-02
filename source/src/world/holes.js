@@ -1,0 +1,6 @@
+// Cut-outs in the terrain surface for tunnel, mine and service-gate mouths. a=(cx,cz,cos,sin) b=(hx,hz,y0,y1)
+import * as THREE from 'three/webgpu'; import { uniformArray, Fn, Loop, vec2, abs, bool, If, uniform, int } from 'three/tsl';
+export const HOLES = 16, holeA = uniformArray(Array.from({ length: HOLES }, () => new THREE.Vector4(0, 0, 1, 0))), holeB = uniformArray(Array.from({ length: HOLES }, () => new THREE.Vector4(-1, -1, 0, 0))); export const holes = [];
+export function addHole(x, z, yaw, hx, hz, y0, y1) { const i = holes.length; if (i >= HOLES) throw new Error('too many terrain holes'); const h = { x, z, c: Math.cos(yaw), s: -Math.sin(yaw), hx, hz, y0, y1 }; holes.push(h); holeA.array[i].set(x, z, h.c, h.s); holeB.array[i].set(hx, hz, y0, y1); return h; }
+export const inHole = Fn(([p]) => { const r = bool(false).toVar(); Loop(HOLES, ({ i }) => { const a = holeA.element(i), b = holeB.element(i), d = p.xz.sub(a.xy), q = vec2(d.x.mul(a.z).add(d.y.mul(a.w)), d.y.mul(a.z).sub(d.x.mul(a.w))); r.assign(r.or(abs(q.x).lessThan(b.x).and(abs(q.y).lessThan(b.y)).and(p.y.greaterThan(b.z)).and(p.y.lessThan(b.w)))); }); return r; });
+export const holeAt = (x, z, m = 0) => { for (const h of holes) { const dx = x - h.x, dz = z - h.z; if (Math.abs(dx * h.c + dz * h.s) < h.hx + m && Math.abs(dz * h.c - dx * h.s) < h.hz + m) return h; } return null; };

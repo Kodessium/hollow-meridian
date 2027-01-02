@@ -1,0 +1,2 @@
+import { defineConfig } from 'vite'; import slices from './tools/slices.mjs';
+/* STORE: where the published game keeps its largest files (src/core/patience.js) */ export default defineConfig({ base: './', define: { __STORE__: JSON.stringify(process.env.STORE ?? '') }, plugins: [slices()], server: { port: 5180, strictPort: true, watch: { ignored: ['**/assets-src/**'] } }, build: { target: 'esnext', chunkSizeWarningLimit: 4000 }, worker: { format: 'es' }, optimizeDeps: { include: ['three', 'three/webgpu', 'three/tsl'] } });

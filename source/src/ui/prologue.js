@@ -1,0 +1,16 @@
+// The first words of the story. They are told in the dark, and in the dark one can build: whoever begins a new game hears them at once, while behind the curtain the train is still being put together. The page is busy meanwhile, so sound and letters are given their times beforehand and keep them on their own.
+import { settings } from '../core/settings.js'; import { OPENING } from '../game/telling.js'; import { desk, close, lineOf } from '../audio/desk.js'; import { esc } from './parts.js';
+const rest = s => new Promise(r => setTimeout(r, s * 1000)); let got = null;
+/** his voice, asked for while the menu is open */
+export const fetchVoice = () => got ??= Promise.all([fetch('./assets/voice/index.json').then(r => r.json()), fetch('./assets/voice/teller.bin').then(r => r.arrayBuffer())]).catch(() => { got = null; return null; });
+export class Prologue {
+  /** over: settles when the last word has been said, or somebody would rather not hear it */
+  constructor(kind, root) { this.over = new Promise(ok => { this.told = ok; }); this.key = e => { if (e.code !== 'Enter') return; e.stopImmediatePropagation(); this.stop(); }; this.parts = []; this.shown = []; this.tell(OPENING[kind].dark, root).catch(e => { console.warn('prologue', e); this.stop(); }); }
+  async tell(L, root) { const voice = settings.voices > 0 ? await Promise.race([fetchVoice(), rest(3)]) : null, D = this.desk = voice ? desk() : null, lines = await Promise.all(L.map(async t => { const l = voice && lineOf(voice[0], 'teller', t); return { t, d: l ? l.d + .15 : 1.6 + t.length * .066, r: l?.r, a: l && await D.c.decodeAudioData(voice[1].slice(l.off, l.off + l.len)) }; })); if (this.done) return; addEventListener('keydown', this.key, true);
+    let at = 1; const zero = D?.c.currentTime; for (const { t, d, r, a } of lines) { if (a) { const s = close(D.c, a, r, D.master); s.src.start(zero + at); this.parts.push(() => { s.g.gain.setTargetAtTime(0, D.c.currentTime, .05); s.src.stop(D.c.currentTime + .3); }); }
+      const e = document.createElement('div'), year = /\b2121\b/.test(t); e.className = `told dark ahead${a ? '' : ' bare'}`; e.innerHTML = `${year ? '<b>2121</b>' : ''}<p>${esc(t)}</p>`; root.append(e); const show = (from, to, s, ms) => this.shown[this.shown.length] = e.animate([{ opacity: from }, { opacity: to }], { delay: s * 1000, duration: ms, fill: 'forwards', easing: 'ease' }); show(0, 1, at, 1100); show(1, 0, at + d + .1, 700); this.parts.push(() => e.remove()); at += d + .9; }
+    await this.shown.at(-1).finished; this.stop(); }
+  /** seconds until the last word is said */ get left() { const a = this.shown.at(-1); return this.done || !a ? 0 : Math.max(0, a.effect.getComputedTiming().endTime - a.currentTime) / 1000; }
+  /** the game stands still, and so does the story */ hold(on) { if (this.done || on === !!this.held) return; this.held = on; for (const a of this.shown) if (a.playState !== 'finished') a[on ? 'pause' : 'play'](); const c = this.desk?.c; if (c) c[on ? 'suspend' : 'resume'](); }
+  stop() { if (this.done) return; this.done = true; removeEventListener('keydown', this.key, true); for (const f of this.parts) f(); this.told(); const c = this.desk?.c; if (c) setTimeout(() => c.close(), 600); }
+}

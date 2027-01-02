@@ -1,0 +1,11 @@
+{
+  "how": "Write between the empty quotation marks and save. Whatever stays empty is not shown in the game.",
+  "examples": "paypal: https://www.paypal.me/yourname   buymeacoffee: https://buymeacoffee.com/yourname   the others: the address your wallet shows under Receive",
+
+  "paypal": "",
+  "buymeacoffee": "",
+  "bitcoin": "",
+  "ethereum": "",
+  "solana": "",
+  "usdt_tron": ""
+}

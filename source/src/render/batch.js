@@ -1,0 +1,6 @@
+// Every pass used to be handed to the graphics driver on its own, thirty and more times a picture, and each handing over costs the browser as much as many drawings. Here they wait for each other, and go together as soon as something is written that a later pass is to see and an earlier one must not.
+export const batch = { on: true, given: 0, sent: 0, flush() {} };
+export function batchSubmits(device) { const q = device.queue, submit = q.submit.bind(q); let wait = [], due = false; const flush = batch.flush = () => { if (wait.length) { const L = wait; wait = []; batch.sent++; submit(L); } };
+  q.submit = L => { batch.given++; if (!batch.on) { flush(); batch.sent++; submit(L); return; } for (const c of L) wait.push(c); if (!due) { due = true; queueMicrotask(() => { due = false; flush(); }); } };
+  for (const k of ['writeBuffer', 'writeTexture', 'copyExternalImageToTexture', 'onSubmittedWorkDone']) { const f = q[k].bind(q); q[k] = (...a) => { if (wait.length) flush(); return f(...a); }; }
+  /* what is still to be used must not be taken away or mapped before */ for (const [C, L] of [[globalThis.GPUBuffer, ['destroy', 'mapAsync']], [globalThis.GPUTexture, ['destroy']], [globalThis.GPUQuerySet, ['destroy']]]) if (C) for (const k of L) { const f = C.prototype[k]; C.prototype[k] = function (...a) { if (wait.length) flush(); return f.apply(this, a); }; } }

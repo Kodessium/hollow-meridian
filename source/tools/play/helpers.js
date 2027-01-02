@@ -1,0 +1,11 @@
+/** What a script needs to play the game in a browser that nobody looks at (browser.mjs). */
+/* the pane may be out of sight, where frames stop: keep them coming */
+window.pump = () => { if (window.__pump) return; window.__pump = 1; const Q = []; let id = 1, last = 0, due = false; const w = new Worker(URL.createObjectURL(new Blob(['let h; onmessage = e => { clearTimeout(h); h = setTimeout(() => postMessage(0), e.data); }']))); /* everything else on the page has its turn between two pictures */ const plan = () => { if (due) return; due = true; setTimeout(() => w.postMessage(Math.max(1, (window.__gap ?? 15) - (performance.now() - last))), 0); }; w.onmessage = () => { due = false; last = performance.now(); for (const [i, f] of Q.splice(0)) try { f(last); } catch (e) { console.error(e); } if (Q.length) plan(); }; window.requestAnimationFrame = f => { Q.push([++id, f]); plan(); return id; }; window.cancelAnimationFrame = i => { const k = Q.findIndex(q => q[0] === i); if (k >= 0) Q.splice(k, 1); }; };
+window.ms = t => new Promise(r => { const c = new MessageChannel(), e = performance.now() + t; const f = () => performance.now() >= e ? r() : t > 40 && e - performance.now() > 20 ? setTimeout(f, 8) : c.port2.postMessage(0); c.port1.onmessage = f; f(); });
+window.key = (k, d = 1) => window.dispatchEvent(new KeyboardEvent(d ? 'keydown' : 'keyup', { code: k, key: k, bubbles: true }));
+window.boot = async () => { const t0 = performance.now(); while (!(window.__game?.ready) && performance.now() - t0 < 38000) await ms(200); if (window.__game?.ready) pump(); return [!!window.__game?.ready, performance.now() | 0]; };
+window.up = async (kind = 'guest') => { const g = window.g = __game; g.input.lock = () => { g.input.locked = true; }; g.input.noLock = true; g.begin(kind); await ms(5000); window.P = g.player; window.S = g.solid; P.god = true; window.V3 = P.pos.constructor; return [g.state, P.pos.toArray().map(x => +x.toFixed(1))]; };
+window.go = (x, z, yaw, h) => { P.place(x, g.phys.ground(x, z, g.heightAt(x, z) + .5, 1.3), z, yaw); if (h !== undefined) g.env.hour = h; };
+window.cam = (dx, dy, dz, tx, ty, tz, fov = 45) => { __G.shot = c => { c.position.set(dx, dy, dz); c.lookAt(tx, ty, tz); c.fov = fov; c.updateProjectionMatrix(); }; };
+window.uncam = () => { __G.shot = undefined; };
+window.errs = () => (__G.errors || []).map(e => e.slice(0, 400));

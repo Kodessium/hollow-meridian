@@ -1,0 +1,4 @@
+// How far away a thing may give way to a simpler self was chosen by eye, on a picture of 1080 lines. A picture of fewer lines shows less of everything: there the same change is made nearer by, where it is just as small on the screen. Triangles finer than a point of the picture cost a weak card most of its time and show nothing.
+export const dots = { /** of the finished picture */ lines: 1080, /** how far detail reaches, 1 as it was chosen */ k: 1, /** for an eye with a glass before it */ of: fov => Math.min(1, dots.k * 72 / (fov || 72)) };
+/** lines: of the finished picture; scale: how much of it is really drawn, the rest is gathered from the pictures before. Small changes are left alone, or everything would change its shape with every breath of the card */
+export function linesAre(lines, scale) { dots.lines = lines; const k = Math.min(1, Math.max(.5, lines * Math.sqrt(scale) / 1080)); if (Math.abs(k - dots.k) > .1 || k === 1) dots.k = k; }

@@ -1,0 +1,3 @@
+// The Undercroft from above, in metres of the world.
+export const ROOMS = [['Concourse', -2128, 250], ['Room 1', -2111.8, 238], ['Room 2', -2126.8, 238], ['Room 3', -2141.8, 238], ['Room 4', -2111.8, 262], ['Room 5', -2126.8, 262], ['Room 6', -2141.8, 262], ['The Kiln', -2184, 250], ['The Orrery', -2184, 286], ['Cold gallery', -2184, 212]];
+export function labPath() { const p = new Path2D(); p.rect(-2166, 244, 76, 12); for (const x of [-2119, -2134, -2149]) { p.rect(x, 232, 14.4, 12); p.rect(x, 256, 14.4, 12); } p.rect(-2202, 233, 36, 34); p.moveTo(-2171, 286); p.arc(-2184, 286, 13, 0, 7); p.rect(-2186.5, 267, 5, 7); p.rect(-2188.5, 193, 9, 40); return p; }

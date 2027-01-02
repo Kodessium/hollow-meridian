@@ -1,0 +1,7 @@
+// People as the card takes them, out of what unpack.js has unpacked.
+import * as THREE from 'three/webgpu'; import { woven, hang, weave } from '../render/weave.js';
+let thread = null, last = 0; const open = new Map();
+/** asks the thread: { b, FW } a whole person from close by · { put, bytes } keep this common file under that name · { l, of } one size out of it */
+export const unpacked = (m, give = []) => new Promise((ok, no) => { if (!thread) { thread = new Worker(new URL('./unpack.worker.js', import.meta.url), { type: 'module' }); thread.onmessage = ({ data }) => { const j = open.get(data.id); open.delete(data.id); data.error ? j.no(new Error(data.error)) : j.ok(data.r); }; thread.onerror = e => { for (const j of open.values()) j.no(new Error('unpack ' + e.message)); open.clear(); }; } open.set(++last, { ok, no }); thread.postMessage({ ...m, id: last, weave: weave.on }, give); });
+/** list: name, numbers, how many a point, whether they stand for 0 .. 1, whether they are whole numbers to the shader; rows: the same, woven on the thread */
+export function shaped({ index, list, rows }) { const g = new THREE.BufferGeometry(), flat = {}; for (const [name, a, k, norm, whole] of list) { const t = flat[name] = new THREE.BufferAttribute(a, k, !!norm); if (whole) t.gpuType = THREE.IntType; g.setAttribute(name, t); } g.setIndex(new THREE.BufferAttribute(index, 1)); if (!rows) return woven(g); g.userData.flat = flat; for (const r of rows) hang(g, r); return g; }

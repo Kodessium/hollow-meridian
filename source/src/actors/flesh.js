@@ -1,0 +1,18 @@
+// What lies between the big joints. The body moves on 28 bones; whoever is near enough to be looked at has the rest as well: the vertebrae between the hips and the skull, the toes, and all that carries flesh along the limbs (muscle.js).
+import { B } from './skeleton.js'; import { atRest, rot } from './outline.js'; import { drive } from './muscle.js';
+const get = (Q, b) => [Q[b * 4], Q[b * 4 + 1], Q[b * 4 + 2], Q[b * 4 + 3]], put = (Q, b, q) => { for (let c = 0; c < 4; c++) Q[b * 4 + c] = q[c]; };
+const mul = (a, b) => [a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1], a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0], a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3], a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2]], inv = q => [-q[0], -q[1], -q[2], q[3]];
+const turn = (ax, t) => { const s = Math.sin(t / 2); return [ax[0] * s, ax[1] * s, ax[2] * s, Math.cos(t / 2)]; }, mix = (a, b, k) => { const s = a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3] < 0 ? -k : k, q = a.map((x, i) => x * (1 - k) + b[i] * s), l = Math.hypot(...q) || 1; return q.map(x => x / l); };
+/** the turn of q about an axis, -pi..pi */
+const about = (q, ax) => { let t = 2 * Math.atan2(q[0] * ax[0] + q[1] * ax[1] + q[2] * ax[2], q[3]); if (t > Math.PI) t -= 2 * Math.PI; if (t < -Math.PI) t += 2 * Math.PI; return t; };
+const N = ['L', 'R'].map(s => Object.fromEntries(['thigh', 'shin', 'foot', 'toe', 'toe1', 'toe2', 'toe3', 'toe4', 'toe5'].map(n => [n, B[n + s]])));
+/** how far a shin turns on the thigh, in radians */ const PLAY = .22;
+const along = (J, a, b) => { const d = [0, 1, 2].map(c => J[b * 3 + c] - J[a * 3 + c]), l = Math.hypot(...d) || 1; return d.map(x => x / l); };
+/** Q, P: the world turn and place of every bone; h: the person (J: the joints at rest, lie: where the flesh hangs); S: their size. The 28 (and the fingers) are given, the others follow. X receives the 3 x 3 part of those that are also stretched */
+export function flesh(Q, P, h, S = 1, X = null, fine = true) { const J = h.J;
+  const from = (b, o, q) => { const v = rot(q, (J[b * 3] - J[o * 3]) * S, (J[b * 3 + 1] - J[o * 3 + 1]) * S, (J[b * 3 + 2] - J[o * 3 + 2]) * S); for (let c = 0; c < 3; c++) P[b * 3 + c] = P[o * 3 + c] + v[c]; };
+  for (const n of N) { /* a knee is a hinge with a little play: the shin goes round with the foot as far as a real one does, all in one piece, for its two bones are not to be wrung. The rest is the ankle's */ const G = along(J, n.shin, n.foot), sh0 = get(Q, n.shin), sh = mul(sh0, turn(G, -about(mul(inv(get(Q, n.thigh)), sh0), G))), way = about(mul(inv(sh), get(Q, n.foot)), G); put(Q, n.shin, mul(sh, turn(G, PLAY * Math.tanh(way * .65 / PLAY)))); const to = get(Q, n.toe); for (let k = 1; k < 6; k++) { const b = n['toe' + k]; put(Q, b, to); from(b, n.toe, to); } }
+  /* the back bends all along: three vertebrae between the hips and the ribs, two in the neck */ const sp = get(Q, B.spine), ch = get(Q, B.chest), nk = get(Q, B.neck), hd = get(Q, B.head), sB = mix(sp, ch, .4), cB = mix(sp, ch, .75), nB = mix(nk, hd, .5); put(Q, B.spineB, sB); from(B.spineB, B.spine, mix(sp, sB, .5)); put(Q, B.chestB, cB); for (let c = 0; c < 3; c++) P[B.chestB * 3 + c] = P[B.chest * 3 + c]; put(Q, B.neckB, nB); from(B.neckB, B.neck, mix(nk, nB, .5));
+  drive(Q, P, h.lie, S, X, fine);
+}
+/** the points of somebody's outline with hanging limbs (outline.js) */ export function restOf(h) { if (h.rest) return h.rest; const g = h.geos[0], f = g.userData.flat; return h.rest = atRest({ p: g.attributes.position.array, si: f.si.array, sw: f.sw.array, J: h.J, JB: h.JB, A: h.A }); }

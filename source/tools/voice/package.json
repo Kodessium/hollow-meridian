@@ -1,0 +1,1 @@
+{"name":"voice-bake","private":true,"type":"module","description":"Speaks every line of dialogue once, offline, into public/assets/audio/voice.*","dependencies":{"kokoro-js":"^1.2.1","opusscript":"^0.1.1"}}

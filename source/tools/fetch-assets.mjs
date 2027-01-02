@@ -1,0 +1,34 @@
+// Downloads the CC0 source assets (Poly Haven, MakeHuman, CMU mocap) into assets-src/. Resumable: existing files of the right size are skipped.
+import fs from 'node:fs'; import path from 'node:path'; import { unzipSync } from 'fflate';
+const ROOT = path.resolve(import.meta.dirname, '../assets-src');
+export const TEXTURES = {
+  terrain: ['red_sand','dry_ground_rocks','sandy_gravel_02','cracked_red_ground','mud_cracked_dry_03','cliff_side','rock_face','rock_face_03','marble_cliff_05','withered_grass','sparse_grass','leaves_forest_ground','river_small_rocks','dirt_aerial_03'],
+  arch: ['weathered_plank_siding','weathered_planks','weathered_brown_planks','raw_plank_wall','old_planks_02','wood_planks_grey','wood_floor_worn','old_wood_floor','dark_paneled_wood','wooden_panels','roof_planks','rusty_corrugated_iron','red_brick','clay_plaster','painted_plaster_wall','sandstone_blocks_05','wood_table_worn','quatrefoil_jacquard_fabric','dirty_carpet','rusty_metal_04','concrete_wall_004','brushed_concrete','hangar_concrete_floor','distressed_painted_planks','green_rough_planks','blue_painted_planks'],
+  cloth: ['brown_leather','denim_fabric','fabric_leather_02'], bark: ['pine_bark','wood_trunk_wall'] };
+export const MODELS = ['ArmChair_01','flower_empodium','flower_gazania','flower_heliophila','flower_stinkkruid','flower_ursinia','crystalline_iceplant','didelta_spinosa','leipoldtia_schultzei','othonna_cerarioides','searsia_lucida','shrub_03','dandelion_01','weed_plant_02','nettle_plant','dry_branches_medium_01','potted_plant_04','namaqualand_boulder_02','namaqualand_boulder_03','namaqualand_boulder_04','namaqualand_boulder_05','namaqualand_boulder_06','boulder_01','namaqualand_cliff_01','namaqualand_cliff_02','rock_face_01','jacaranda_tree','searsia_burchellii','shrub_02','shrub_04','wild_rooibos_bush','cheiridopsis_succulent','grass_medium_02','dead_tree_trunk_02','tree_stump_01','fern_02','wine_barrel_01','wooden_crate_01','Lantern_01','vintage_oil_lamp','round_wooden_table_01','WoodenTable_01','painted_wooden_chair_01','bar_chair_round_01','wooden_stool_01','painted_wooden_bench','Rockingchair_01','wine_bottles_01','mantel_clock_01','ornate_mirror_01','lantern_chandelier_01','wooden_bucket_01','GothicBed_01','stone_fire_pit','steel_frame_shelves_01','metal_office_desk','vintage_grandfather_clock_01','brass_goblets','vintage_suitcase','security_camera_01','horse_head','bull_head','wicker_basket_01'];
+/** image-based lighting: desert skies from the same region as the boulder scans, a real western saloon, a clean lab */
+export const HDRIS = ['rogland_sunset', 'klippad_sunrise_2', 'goegap', 'rogland_overcast', 'rogland_moonlit_night', 'cowboy_town_saloon', 'metro_vijzelgracht'];
+const CMU = ['02_01','07_01','07_04','07_12','08_07','09_01','13_01','13_04','13_09','13_23','13_26','14_30','14_28','16_35','17_01','17_03','17_05','17_06','17_08','18_08','19_08','18_10','19_10','40_10','40_11','49_01','62_07','70_01','77_02','79_01','79_04','79_19','79_72','79_73','79_96','80_03','90_16','90_18','139_16','139_17','141_16','141_20','137_28','111_36','132_46','82_08','114_05','143_18','80_70'];
+const jobs = [];
+const job = (url, out, size) => jobs.push({ url, out: path.join(ROOT, out), size });
+const J = async u => { for (let i=0;i<4;i++) { try { const r = await fetch(u, { headers: { 'User-Agent': 'asset-fetch/1.0' } }); if (r.ok) return await r.json(); } catch {} } throw new Error('failed '+u); };
+await Promise.all([
+  ...Object.entries(TEXTURES).flatMap(([set, ns]) => ns.map(async n => { const f = await J('https://api.polyhaven.com/files/' + n); const res = set === 'terrain' ? '2k' : '1k';
+    for (const [k, o] of [['Diffuse','diff'],['nor_gl','nor'],['arm','arm'],['Displacement','disp']]) { const e = f[k]?.[res]?.jpg ?? f[k]?.[res]?.png; if (e) job(e.url, `tex/${n}/${o}${path.extname(e.url)}`, e.size); else console.log('missing', n, k); } })),
+  ...MODELS.map(async n => { const g = (await J('https://api.polyhaven.com/files/' + n)).gltf['1k'].gltf; job(g.url, `models/${n}/${n}.gltf`, g.size); for (const [p, e] of Object.entries(g.include)) job(e.url, `models/${n}/${p}`, e.size); }),
+  ...HDRIS.map(async n => { const e = (await J('https://api.polyhaven.com/files/' + n)).hdri['1k'].hdr; job(e.url, `hdri/${n}.hdr`, e.size); }),
+]);
+for (const c of CMU) { const [s] = c.split('_'); job(`https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/master/data/${s.padStart(3,'0')}/${c}.bvh`, `cmu/${c}.bvh`); }
+{ const base = 'https://raw.githubusercontent.com/makehumancommunity/makehuman/master/makehuman/data/'; const want = ['3dobjs/base.obj','rigs/default.mhskel','rigs/default_weights.mhw','poses/tpose.bvh','eyes/low-poly/low-poly.mhclo','eyes/low-poly/low-poly.obj','eyes/materials/brown_eye.png'];
+  const tree = await J('https://api.github.com/repos/makehumancommunity/makehuman/git/trees/master?recursive=1');
+  for (const t of tree.tree) if (/data\/targets\/(macrodetails|chin|cheek|nose|mouth|head|forehead|eyebrows|eyes)\/.*\.target$/.test(t.path) && !/baby|child/.test(t.path)) want.push(t.path.split('makehuman/data/')[1]);
+  for (const w of want) job(base + w, 'mhcore/' + w); }
+let done = 0, bytes = 0, fail = 0; const total = jobs.length; console.log('files', total);
+const worker = async () => { for (let j; (j = jobs.pop());) { done++; if (fs.existsSync(j.out) && (!j.size || fs.statSync(j.out).size === j.size) && fs.statSync(j.out).size > 0) continue; let ok = false;
+  for (let i = 0; i < 4 && !ok; i++) { try { const r = await fetch(j.url, { headers: { 'User-Agent': 'asset-fetch/1.0' } }); if (r.status === 404) break; if (!r.ok) throw 0; const b = Buffer.from(await r.arrayBuffer()); fs.mkdirSync(path.dirname(j.out), { recursive: true }); fs.writeFileSync(j.out, b); bytes += b.length; ok = true; } catch { await new Promise(r => setTimeout(r, 500 * (i + 1))); } }
+  if (!ok) { fail++; console.log('FAIL', j.url); } if (done % 200 === 0) console.log(done, '/', total, (bytes / 1e6).toFixed(0) + 'MB'); } };
+await Promise.all(Array.from({ length: 24 }, worker));
+const zip = path.join(ROOT, 'mh/system_assets.zip');
+if (!fs.existsSync(zip)) { fs.mkdirSync(path.dirname(zip), { recursive: true }); fs.writeFileSync(zip, Buffer.from(await (await fetch('https://files.makehumancommunity.org/asset_packs/makehuman_system_assets/makehuman_system_assets_cc0.zip')).arrayBuffer())); }
+const out = path.join(ROOT, 'mh/pack'); if (!fs.existsSync(out)) for (const [n, b] of Object.entries(unzipSync(fs.readFileSync(zip), { filter: f => /^(skins|clothes|hair|eyebrows|eyelashes|eyes)\//.test(f.name) && !/\.thumb|special_suit|toon/.test(f.name) }))) { if (n.endsWith('/') || n.includes('..')) continue; const p = path.join(out, n); fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, b); }
+console.log('done', total, 'fail', fail, (bytes / 1e6).toFixed(0) + 'MB');

@@ -1,0 +1,22 @@
+// What people do with themselves when they stand, sit, talk or listen: whole recordings one after the other, each of which begins and ends in the same easy stance, so that any of them can follow any other. Men and women were recorded apart (Microsoft Rocketbox, MIT, © 2020 Microsoft). The recordings carry every finger.
+import { CLIP_BONES } from './skeleton.js';
+const NC = CLIP_BONES.length, FS = NC * 4 + 3;
+const IDLE_ACTS = ['idleLook', 'idleLook2', 'idleFace', 'idleHair', 'idleScratch', 'idleCough', 'idleYawn', 'idleDust', 'idleStretch', 'idleRoll', 'idleLeg', 'idleThink', 'idleBrow', 'idleShade', 'idleWatch', 'idleDustK', 'idleArms', 'idleChin', 'idleMirth', 'idlePuzzle', 'idleSneeze', 'idleShift', 'idleBored'];
+/** only under an open sky, and only a man carries a watch */ const SUNNY = new Set(['idleBrow', 'idleShade']), MEN = new Set(['idleWatch']);
+export const REEL = {
+  idle: { long: ['idleN1', 'idleN2', 'idleN3', 'idleN4', 'idleN5', 'idleWait'], act: IDLE_ACTS, p: .5 },
+  sit: { long: ['sitN1', 'sitN2', 'sitEasy', 'sitWait', 'sitWait2'], act: ['sitLook', 'sitThink', 'sitCough', 'sitYawn', 'sitFace', 'sitHair', 'sitDust', 'sitRoll', 'sitNails'], p: .5 },
+  talk: { long: ['talkN1', 'talkN2', 'talkEasy1', 'talkEasy2', 'talkKeen', 'talkCool', 'talkShy', 'talkSure', 'talkSad', 'talkCalmK', 'talkLivelyK'], act: ['talkShrug', 'talkPoint'], p: .14 },
+  listen: { long: ['listenN1', 'listenN2', 'listenN3', 'listenEasy'], act: ['listenYes1', 'listenYes2', 'listenYes3', 'listenYes4', 'listenNo1', 'listenNo2', 'listenNod', 'listenLaugh'], p: .55 } };
+const as = (k, ...n) => n.map(x => [x, k]);
+/** the short loops of before, and what is shown in their place */
+export const ALIAS = Object.fromEntries([...as('idle', 'idle', 'idleB', 'idleC', 'idleD', 'idleE'), ...as('sit', 'sit', 'sitB'), ...as('talk', 'talk', 'talkB', 'talkChat', 'talkOpen', 'talkHip', 'talkLively', 'sitTalk'), ...as('listen', 'listen')]);
+/** a stance that belongs to somebody is kept, and now and then left for a moment */
+export const STANCE = new Set(['idleHips', 'idleFold', 'idlePocket', 'idleBack', 'idleProud', 'idleHeavy', 'idleOld']);
+/** the next thing in a row: c the clips, h whose body, k the row, R what was shown last, own their usual stance */
+export function next(c, h, k, last, seed, own, sun) { const S = REEL[k], x = h.f ? '_f' : '_m', o = x === '_f' ? '_m' : '_f', get = n => c[n + x] ?? (SUNNY.has(n) && !sun || MEN.has(n) && h.f ? undefined : c[n]) ?? (S.act.includes(n) ? undefined : c[n + o]), was = last.length && S.act.includes(last.at(-1).replace(/_[mf]$/, '')); if (!was && last.length && Math.random() < S.p) { const L = S.act.map(get).filter(q => q && !last.includes(q.name)); if (L.length) return L[Math.random() * L.length | 0]; } if (own) return c[own]; let L = S.long.map(get).filter(Boolean); /* nobody has every manner: whoever fidgets with their words is not also at ease with them */ if (k === 'talk') { const a = Math.floor(seed * 97) % L.length; L = [0, 2, 3, 5].map(i => L[(a + i) % L.length]); } const M = L.filter(q => !last.includes(q.name)); return (M.length ? M : L)[Math.random() * (M.length || L.length) | 0]; }
+/** undoes what tools/bake-mocap.mjs packed: steps of steps, low bytes, high bytes, then the fingers */
+export async function unpack(buf, meta) { const raw = new Uint8Array(await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()); let N = 0, M = 0; for (const c of meta) { N += c.n * FS; if (c.whole) M += c.n * 32; } const out = new Int16Array(N), fing = new Int8Array(M); let o = 0, f = 0; for (const c of meta) { const at = c.off / 2; for (let k = 0; k < FS; k++) { let p = 0, dp = 0; for (let i = 0; i < c.n; i++, o++) { const z = raw[o] | raw[N + o] << 8, e = z & 1 ? ~(z >> 1) : z >> 1; dp = i ? dp + e : 0; p = i ? p + dp : e; out[at + i * FS + k] = p; } } if (c.whole) for (let k = 0; k < 32; k++) { let p = 0; for (let i = 0; i < c.n; i++, f++) { p += raw[2 * N + f]; fing[c.fo + i * 32 + k] = p; } } } return { out, fing }; }
+const T = [new Float32Array(32), new Float32Array(32)];
+/** the bends of the thirty finger joints at a moment, and how far up the hands are */
+export function fingers(c, t, slot = 0) { const o = T[slot], n = c.n, f = Math.max(0, Math.min(n - 1.001, (t % c.dur + c.dur) % c.dur * 30)), i = Math.floor(f), u = f - i, a = c.fo + i * 32, D = c.fing; for (let k = 0; k < 32; k++) o[k] = (D[a + k] * (1 - u) + D[a + 32 + k] * u) / 60; return o; }

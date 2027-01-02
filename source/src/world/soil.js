@@ -1,0 +1,10 @@
+// What colour the land has round a place, as the ground is drawn there (terrain.js): the light that comes from below, and what lies under the horizon in everything that mirrors, takes it.
+import { heightAt, maskAt } from './heightfield.js'; import { U } from '../render/common.js'; import { smooth } from '../core/noise.js';
+/* mean colours of the soils, measured from their pictures, times the tint they are drawn with */ const STONY = [.459, .227, .084], GRAVEL = [.42, .2, .078], MUD = [.644, .376, .187], SAND = [.381, .119, .052], GRASS = [.34, .28, .115], LEAVES = [.183, .1, .032], RIVER = [.222, .16, .098], ROAD = [.3, .165, .078], RED = [.3, .16, .09], GREY = [.31, .277, .236], SNOW = [.8, .84, .9];
+export const soils = { SAND, GREY, SNOW, RED, STONY, GRASS, LEAVES };
+const c = [0, 0, 0], mix = (a, k) => { for (let i = 0; i < 3; i++) c[i] += (a[i] - c[i]) * k; };
+function soil(x, z) { const road = maskAt(x, z, 0), moist = maskAt(x, z, 1), red = maskAt(x, z, 2), forest = maskAt(x, z, 3), y = heightAt(x, z), gx = heightAt(x + 3, z) - heightAt(x - 3, z), gz = heightAt(x, z + 3) - heightAt(x, z - 3), slope = 1 - 6 / Math.hypot(6, gx, gz), river = smooth(.78, .96, moist);
+  for (let i = 0; i < 3; i++) c[i] = STONY[i] * .5 + GRAVEL[i] * .5; mix(MUD, .16 * (1 - red)); mix(SAND, red); mix(LEAVES, smooth(.18, .6, forest)); mix(GRASS, smooth(.2, .62, moist)); mix(ROAD, smooth(.12, .55, road)); mix(RIVER, river); mix(red > .42 ? RED : GREY, smooth(.17, .3, slope));
+  const fallen = U.snow.value * (1 - river) * (1 - smooth(.22, .45, slope)) * .95; mix(SNOW, Math.max(fallen, smooth(-26, 34, y - U.snowLine.value - slope * 220))); return c; }
+/** the mean over what lies within forty metres, the near more than the far. out: a colour */
+export function around(x, z, out) { let r = 0, g = 0, b = 0, w = 0; for (const [d, n, k] of [[0, 1, 2], [3, 6, .5], [12, 8, .3], [40, 8, .18]]) for (let i = 0; i < n; i++) { const a = i / n * 6.283 + d, q = soil(x + Math.cos(a) * d, z + Math.sin(a) * d); r += q[0] * k; g += q[1] * k; b += q[2] * k; w += k; } const wet = 1 - U.wet.value * .45; return out.setRGB(r / w * wet, g / w * wet, b / w * wet); }

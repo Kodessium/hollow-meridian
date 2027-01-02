@@ -1,0 +1,4 @@
+import { KokoroTTS } from 'kokoro-js'; import { env } from '@huggingface/transformers'; import fs from 'node:fs';
+env.cacheDir = process.argv[2]; const t0 = Date.now(); let last = 0;
+const tts = await KokoroTTS.from_pretrained('onnx-community/Kokoro-82M-v1.0-ONNX', { dtype: 'fp32', device: 'cpu', progress_callback: p => { if (p.status === 'progress' && Date.now() - last > 8000) { last = Date.now(); console.log(p.file, (p.progress | 0) + '%'); } } });
+console.log('loaded', Date.now() - t0); for (const [v, t] of [['bm_george', 'Everybody talks in the tunnel. Watch what happens at the end of it.'], ['af_heart', 'What happens?']]) { const a = Date.now(), r = await tts.generate(t, { voice: v }); console.log(v, r.audio.length / r.sampling_rate, 's in', Date.now() - a, 'ms'); await r.save(process.argv[2] + '/' + v + '.wav'); }

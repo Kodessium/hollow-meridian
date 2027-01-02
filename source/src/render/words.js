@@ -1,0 +1,10 @@
+// The weaving itself (weave.js says what for): lists of numbers laid side by side, point by point. Knows no scene, so that a thread can do it as well.
+const small = T => T.BYTES_PER_ELEMENT < 4;
+/* four bytes at a time, whatever they mean, wherever the numbers come in fours of bytes: always the same kind of list, which the browser runs through five times as fast */
+const words = (src, v, n, z, d, st) => { for (let i = 0, c = 0; i < n; i++, d += st) for (let q = 0; q < z; q++) v[d + q] = src[c++]; };
+/** list: [name, numbers, how many a point, stand for 0 .. 1]. What comes back: one row for those that are fractions to the shader and one for whole numbers: { buf, bytes, whole, strands: [{ name, T, size, at, norm }] }, and what was left alone */
+export function rows(list, n) { const F = [], I = [], out = []; for (const e of list) (e[3] || e[1] instanceof Float32Array ? F : I).push(e);
+  for (const [L, whole] of [[F, 0], [I, 1]]) { if (L.length < 2 && !(L.length && whole && small(L[0][1]))) continue; let bytes = 0; const strands = L.map(([name, a, z, norm]) => { /* a single small whole number is not something a card can read */ const T = !norm && z === 1 && small(a) ? Uint32Array : a.constructor, size = small(T) ? Math.ceil(z * T.BYTES_PER_ELEMENT / 4) * 4 / T.BYTES_PER_ELEMENT : z, s = { name, T, size, at: bytes, norm: !!norm, a, z }; bytes += size * T.BYTES_PER_ELEMENT; return s; });
+    const buf = new ArrayBuffer(bytes * n); for (const { a, z, T, at } of strands) { const b = z * a.BYTES_PER_ELEMENT; if (a.constructor === T && b % 4 === 0 && a.byteOffset % 4 === 0) { words(new Uint32Array(a.buffer, a.byteOffset, n * b / 4), new Uint32Array(buf), n, b / 4, at / 4, bytes / 4); continue; } const v = new T(buf), st = bytes / T.BYTES_PER_ELEMENT; for (let i = 0, d = at / T.BYTES_PER_ELEMENT, c = 0; i < n; i++, d += st) for (let q = 0; q < z; q++) v[d + q] = a[c++]; }
+    out.push({ buf, bytes, whole, strands: strands.map(({ name, T, size, at, norm }) => ({ name, kind: T.name, size, at, norm })) }); }
+  return out; }

@@ -1,0 +1,28 @@
+{
+  "name": "hollow-meridian",
+  "version": "0.1.0",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "description": "Hollow Meridian - an original android-frontier open world for the browser (Three.js WebGPU)",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build && node tools/first.mjs",
+    "preview": "vite preview",
+    "assets": "node tools/fetch-assets.mjs",
+    "bake": "node tools/bake-world.mjs && node tools/bake-mocap.mjs && node tools/bake-hdri.mjs && node tools/bake-detail.mjs && node tools/animals/bake.mjs"
+  },
+  "dependencies": {
+    "@dimforge/rapier3d-simd-compat": "0.21.0",
+    "@fontsource-variable/besley": "^5.3.1",
+    "@fontsource-variable/instrument-sans": "^5.3.1",
+    "qrcode-generator": "^2.0.4",
+    "three": "0.188.0"
+  },
+  "devDependencies": {
+    "fflate": "^0.8.4",
+    "meshoptimizer": "^1.3.0",
+    "sharp": "^0.35.6",
+    "vite": "^8.4.6"
+  }
+}

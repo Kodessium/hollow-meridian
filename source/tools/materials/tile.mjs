@@ -1,0 +1,2 @@
+/** the tiles grown by tile.rs -> public/assets/people/fabN_{n,h}.webp. node tile.mjs FOLDER */
+import sharp from 'sharp'; import fs from 'node:fs'; const D = process.argv[2], OUT = decodeURI(new URL('../../public/assets/people/', import.meta.url).pathname).replace(/^\/(?=\w:)/, ''); await Promise.all(fs.readdirSync(D).filter(f => /^fab\d+_[nh]\.png$/.test(f)).map(async f => sharp(`${D}/${f}`).webp(f.includes('_n') ? { quality: 93, smartSubsample: true } : { quality: 88 }).toFile(OUT + f.replace('.png', '.webp'))));

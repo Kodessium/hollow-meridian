@@ -1,0 +1,23 @@
+// The life of Tallow Junction (who lives there and what they say: tallow-folk.js; what every such town has: borough.js): the streets, the platform with the depot on it, the walk of planks over the pens, and the upper floors of the hotel and the exchange.
+import { AT, HOUSES, DEPOT, PENS, TOWN, built, trodden, penned, local } from '../realm/tallow-lay.js'; import { look } from '../realm/tallow-plan.js'; import { FOLK, CRY, HAIL } from './tallow-folk.js'; import { Borough } from './borough.js';
+const { abs, sin, cos, min, max, PI } = Math, FL = .32, D = DEPOT, P = PENS, W0 = P.alley[0], c = cos(D.a), s = sin(D.a);
+/** the frame of the depot, which stands askew to the streets: there and back */
+const rail = (x, z) => { x -= D.x; z -= D.z; return [c * x - s * z, s * x + c * z]; }, yard = (u, v) => [D.x + c * u + s * v, D.z - s * u + c * v];
+/** the frame of a house: along its front, and out of its door */
+const into = (h, x, z) => { x -= h.x; z -= h.z; return [cos(h.yaw) * x - sin(h.yaw) * z, sin(h.yaw) * x + cos(h.yaw) * z]; }, outof = (h, a, b) => [h.x + cos(h.yaw) * a + sin(h.yaw) * b, h.z - sin(h.yaw) * a + cos(h.yaw) * b];
+const house = (x, z) => HOUSES.find(h => { const [a, b] = into(h, x, z); return abs(a) < h.w / 2 && b < 0 && b > -h.d; }), OPEN = new Set(['saloon', 'chuck', 'hotel']);
+/** a stop on a walk: [floor, x, z, the way one looks, seconds] */
+const SIGHTS = [['street', 40, -7.7, PI, [14, 34]], ['street', 60, -7.7, PI, [12, 30]], ['street', 84, -7.7, PI, [14, 34]], ['street', 108, -7.7, PI, [10, 26]], ['street', 21, -13, .9, [10, 24]], ['street', -37, 3.4, 0, [8, 20]], ['street', -14, 3.4, 0, [8, 20]], ['street', 30, 3.4, 0, [8, 18]], ['street', 2.8, 22, PI / 2, [8, 18]], ['street', -4.6, 44, -PI / 2, [8, 20]], ['street', 2.6, 66, PI / 2, [8, 18]], ['street', 121, -2.4, 2.4, [10, 24]], ['street', -58, -9, PI, [8, 20]], ['plat', ...yard(10, -7.3), PI + D.a, [14, 32]], ['plat', ...yard(-17.5, -7.3), PI + D.a, [14, 32]], ['plat', ...yard(27, -7.3), PI / 2 + D.a, [10, 24]], ['walk', 52, W0, 0, [14, 34]], ['walk', 96, W0, PI, [14, 34]], ['walk', P.cross, -14, -PI / 2, [12, 26]]];
+export class Tallow extends Borough {
+  constructor(g) { super(g, { id: 'tallow', at: AT, folk: FOLK, sights: SIGHTS, words: { HAIL, CRY } }); this.homes = HOUSES.filter(h => h.n > 1).map(h => { const L = look(h), t = L.stair, e = t.sz / 2 + .7; return { ...h, up: FL + L.h, foot: [t.x, t.z - t.s * e], top: [t.x, t.z + t.s * e] }; }); }
+  floorsOf() { const edge = -(D.rail - 3.2), front = D.d / 2 + 1.5, o = { street: { y: 0, x: [TOWN.x0, TOWN.x1], z: [-34, TOWN.z1], from: [0, 2], in: (x, z) => { const [u, v] = rail(x, z); return (trodden(x, z) < 2.6 || built(x, z) < 2.8) && penned(x, z) > .2 && !(u > D.p0 - .3 && u < D.p1 + .3 && v < front + .3); }, /* a house is no short cut */ cost: (x, z) => house(x, z) ? .9 : 0 },
+      plat: { y: D.y + FL, x: [D.x + D.p0 - 2, D.x + D.p1 + 2], z: [D.z - 11, D.z + 8], from: yard(0, 4), in: (x, z) => { const [u, v] = rail(x, z); return u > D.p0 + .3 && u < D.p1 - .3 && v > edge + .5 && v < front - .2; } },
+      walk: { y: P.walk, size: .5, x: [P.x0 - 1, P.x1 + 1], z: [W0 - 1, P.z1 + 1], from: [P.x0 + 1, W0], in: (x, z) => abs(z - W0) < .48 && x > P.x0 && x < P.x1 || abs(x - P.cross) < .48 && z > W0 && z < P.z1 - .1 } };
+    for (const h of this.homes) { const a = outof(h, -h.w / 2, 0), b = outof(h, h.w / 2, -h.d); o['up-' + h.id] = { y: h.up, size: .5, x: [0, 1].map(i => [min, max][i](a[0], b[0])), z: [0, 1].map(i => [min, max][i](a[1], b[1])), from: outof(h, ...h.top) }; } return o; }
+  stairsOf() { const front = D.d / 2 + 1.5, L = [['street', 'walk', [P.x0 - 3.6, W0], [P.x0 + .6, W0], 9], ['street', 'walk', [P.cross, P.z1 + 3.4], [P.cross, P.z1 - .8], 9]]; for (const u of [-1.7, 1.7]) L.push(['street', 'plat', yard(u, front + 2.9), yard(u, front - .7), 6]); for (const h of this.homes) L.push(['street', 'up-' + h.id, outof(h, ...h.foot), outof(h, ...h.top), 7]); return L; }
+  rest(m) { if (m.id === 'bench') return true; if (m.id !== 'seat') return false; const [x, z] = local(m.x, m.z), [u, v] = rail(x, z); return OPEN.has(house(x, z)?.id) || abs(u) < 7 && abs(v) < 3.2; }
+  cup(m, n) { if (m.id !== 'seat') return null; const h = house(...local(m.x, m.z))?.id; return h === 'saloon' && !n?.kid ? 'glass' : h === 'chuck' || h === 'hotel' || h === 'saloon' ? 'cup' : null; }
+  /** up on the planks over the cattle go those who have nothing better to do */ rare(q) { return q[0] === 'walk'; }
+  /** before one's own door: r -1 … 1 along the front, d metres out */
+  porch(n, r, d) { const [x, z] = local(n.pos.x, n.pos.z), h = house(x, z); if (!h) return null; const [X, Z] = this.world(...outof(h, r * h.w * .36, d)); return { x: X, z: Z, y: AT.y, yaw: h.yaw }; }
+}
