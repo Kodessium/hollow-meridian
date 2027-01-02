@@ -1,6 +1,6 @@
 // What the opening scene needs comes in a few large parts (first.js) and is taken from there. Everything else is asked for file by file: on a real line one of them now and then does not come, refused by a busy server or cut off half way. It is asked for again, with longer and longer pauses, before anybody hears of it.
 /** Voices and the largest pictures of people may lie in a second place beside the game (tools/publish.mjs: a page on GitHub may weigh one gigabyte). STORE: the way there from the game's own folder, given when the build is made; empty: everything is in one place */
-const STORE = __STORE__, there = what => STORE && (typeof what === 'string' || what instanceof URL) ? String(what).replace(/(^|\/)(?=assets\/(voice\/|people\/[^/]*(\.avif|_h\.webp)))/, '$1' + STORE) : what;
+const STORE = typeof __STORE__ === 'string' ? __STORE__ : '' /* the tools have none */, there = what => STORE && (typeof what === 'string' || what instanceof URL) ? String(what).replace(/(^|\/)(?=assets\/(voice\/|people\/[^/]*(\.avif|_h\.webp)))/, '$1' + STORE) : what;
 const fetched = globalThis.fetch.bind(globalThis), get = (what, how) => fetched(there(what), how), rest = s => new Promise(r => setTimeout(r, s * 1000)), TRIES = 7, first = globalThis.first, waits = new Map(); let last = 0;
 /** how much of the first load is here, 0 to 1; heard: told whenever there is more */
 export const load = { part: first ? 0 : 1, heard() {}, /** everything has been handed out */ enough() { first?.postMessage({ enough: true }); } };

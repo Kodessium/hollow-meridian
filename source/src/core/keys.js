@@ -3,7 +3,7 @@ import { settings, saveSettings } from './settings.js';
 
 export const ACTIONS = [
   ['Moving', [['KeyW', 'Forward'], ['KeyS', 'Back'], ['KeyA', 'Left'], ['KeyD', 'Right'], ['ShiftLeft', 'Run, gallop'], ['AltLeft', 'Walk slowly'], ['Space', 'Jump'], ['ControlLeft', 'Crouch']]],
-  ['People and things', [['KeyE', 'Talk, use, mount'], ['KeyT', 'Hold to read a loop'], ['KeyH', 'Whistle for your horse'], ['KeyX', 'Drink from the canteen'], ['KeyL', 'Lantern']]],
+  ['People and things', [['KeyE', 'Talk, use, mount'], ['KeyT', 'Hold to read a loop'], ['KeyH', 'Whistle for your horse'], ['KeyG', 'Call a coach'], ['KeyX', 'Drink from the canteen'], ['KeyL', 'Lantern']]],
   ['Guns', [['KeyQ', 'Draw or put away'], ['KeyR', 'Reload']]],
   ['View', [['KeyC', 'Look behind you'], ['KeyV', 'Change camera'], ['KeyM', 'Map'], ['KeyJ', 'Journal'], ['KeyZ', 'Range of the small map'], ['KeyU', 'Hide the overlay']]],
 ];
@@ -12,7 +12,7 @@ const ALL = ACTIONS.flatMap(([, L]) => L.map(([k]) => k)), SAME = { ShiftRight: 
 export const FIXED = /^(Escape|Enter|NumpadEnter|Tab|Digit\d|Arrow\w+|F\d+|Meta\w+|ContextMenu)$/;
 
 /* crouching used to be on C: a key somebody chose for it goes with it */
-if (!settings.ctrl) { const K = settings.keys ??= {}, was = K.KeyC; delete K.KeyC; if (was && was !== 'ControlLeft') K.ControlLeft = was; const free = c => !Object.values(K).includes(c); if (!free('KeyC')) K.KeyC = ['KeyB', 'KeyN', 'KeyG'].find(free); settings.crouch = 'toggle'; settings.ctrl = 1; saveSettings(); }
+if (!settings.ctrl) { const K = settings.keys ??= {}, was = K.KeyC; delete K.KeyC; if (was && was !== 'ControlLeft') K.ControlLeft = was; const free = c => !Object.values(K).includes(c); if (!free('KeyC')) K.KeyC = ['KeyB', 'KeyN', 'KeyO'].find(free); settings.crouch = 'toggle'; settings.ctrl = 1; saveSettings(); }
 let table = null;
 const build = () => { table = new Map(); const K = settings.keys ??= {}; for (const a of ALL) table.set(K[a] ?? a, a); return table; };
 /** physical key -> the action's standard key, or null when that key now does nothing */

@@ -1,5 +1,5 @@
 // The lifts in the white cores of the smaller towers: whoever lives upstairs steps in here and is gone. Two leaves of brushed steel, one behind the other, slide aside in front of a small lit cabin; a leg between them opens them again.
-import { Kit } from '../render/kit.js'; import { STEEL } from './glazing.js'; import { bus } from '../core/bus.js';
+import { forget } from '../render/share.js'; import { Kit } from '../render/kit.js'; import { STEEL } from './glazing.js'; import { bus } from '../core/bus.js';
 const { abs, max, min, sin, cos } = Math;
 /** in metres from the middle of the core: x to the middle of the doorway, z from the front of its frame inwards */ export const CAR = { x: .68, w: 1.06, h: 2.2, leaf: .16, deep: 1.31, proud: .04 };
 const TIME = 1.15;
@@ -16,4 +16,4 @@ export class HomeLift {
   /** keeps the doors open for as long as somebody goes on asking */ ask() { if (!this.want && !this.open) bus.emit('hoist', { p: this.pair.position, bell: 1 }); this.want = .2; }
   update(dt, p, folk) { if (this.want > 0) this.want = max(0, this.want - dt); if (!this.want && !this.open) return; const on = this.want > 0 || this.holds(p, true) || folk.some(n => this.holds(n.pos)), was = this.open; this.open = on ? min(1, was + dt / TIME) : max(0, was - dt / TIME); if (this.open !== was) { if (!on && was === 1) bus.emit('hoist', { p: this.pair.position, doors: 1 }); this.place(); } }
   show(on) { if (!on) { this.pair.visible = false; for (const g of this.two) g.visible = false; } else this.place(); }
-  dispose() { for (const g of [this.pair, ...this.two]) { this.scene.remove(g); g.traverse(m => m.geometry?.dispose()); } this.phys.remove([this.gate]); } }
+  dispose() { for (const g of [this.pair, ...this.two]) { this.scene.remove(g); g.traverse(m => { forget(m); m.geometry?.dispose(); }); } this.phys.remove([this.gate]); } }

@@ -27,6 +27,8 @@ export async function parseShared(bytes, key = null, { vrm = false } = {}) {
 }
 // the glb files' bytes, read once per path (a crowd of one glb reads it once)
 const files = new Map();
+// (Hollow Meridian: and let go of when nobody has been made for a while)
+export const forgetFiles = () => files.clear();
 export function fileBytes(path) {
     if (!files.has(path)) files.set(path, Deno.readFileSync(path));
     return files.get(path);

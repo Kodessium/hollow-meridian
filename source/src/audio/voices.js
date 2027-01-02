@@ -4,12 +4,12 @@ import * as THREE from 'three/webgpu'; import { close, lineOf } from './desk.js'
 export const spoken = q => { const m = q.match(/^(.*?)\s*\((\$\d+)\)$/); return m ? [m[1], m[2]] : [q, '']; };
 const V = new THREE.Vector3(), STEP = .012;
 export class Voices {
-  constructor(sound) { this.s = sound; this.I = null; this.files = new Map(); this.live = []; fetch('./assets/voice/index.json').then(r => r.ok ? r.json() : null).then(j => { this.I = j; }).catch(() => { }); }
+  constructor(sound) { this.s = sound; this.I = null; this.files = new Map(); this.swept = 0; this.live = []; fetch('./assets/voice/index.json').then(r => r.ok ? r.json() : null).then(j => { this.I = j; }).catch(() => { }); }
   /** what a sentence sounds like from this person: null when nobody has recorded it */
   line(id, text) { return lineOf(this.I, id, text); }
-  file(id) { let f = this.files.get(id); if (!f) this.files.set(id, f = fetch('./assets/voice/' + id + '.bin').then(r => { if (!r.ok) throw new Error('voice ' + id); return r.arrayBuffer(); }).catch(() => { this.files.delete(id); return null; })); return f; }
+  file(id) { let f = this.files.get(id); if (!f) this.files.set(id, f = fetch('./assets/voice/' + id + '.bin').then(r => { if (!r.ok) throw new Error('voice ' + id); return r.arrayBuffer(); }).catch(() => { this.files.delete(id); return null; })); f.at = performance.now(); return f; }
   /** someone is within earshot: have their file ready */
-  near(id) { if (this.I?.[id]) this.file(id); }
+  near(id) { if (this.I?.[id]) this.file(id); const now = performance.now(); if (now - this.swept < 10e3) return; this.swept = now; /* a file is a megabyte: a minute after its owner was last near it goes */ for (const [k, f] of this.files) if (now - f.at > 60e3) this.files.delete(k); }
   /** starts the sentence of a say event; false when there is no recording of it */
   say(e) { const S = this.s, c = S.c, n = e.n, L = n.speech?.line; if (!L || settings.voices <= 0) return !!L; const v = { n, sp: n.speech, L, env: null, k: 1 }; n.speech.v = v; this.file(L.id).then(b => b && c.decodeAudioData(b.slice(L.off, L.off + L.len))).then(a => { if (!a || n.speech !== v.sp) return; this.start(v, a); }).catch(err => console.warn('voice', L.id, err)); return true; }
   /** the one who tells it: from nowhere in particular, close, warm, and everything else steps back while it lasts */

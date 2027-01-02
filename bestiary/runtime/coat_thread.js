@@ -1,8 +1,10 @@
 // coat_thread.js: the coats of numbers (cat_coat.js, wolf_coat.js) mixed on a thread of their own, so that no picture waits for a cat to be painted. The same door: await catCoat(gltf, { path, coat, ... }) gives a function that changes the coat later.
 // Written for Hollow Meridian, December 2026.
-const THREE = globalThis.THREE, open = new Map(); let thread = null, last = 0;
+const THREE = globalThis.THREE, open = new Map(); let thread = null, last = 0, idle = 0;
+/* what it has read and mixed takes a hundred megabytes: half a minute after the last coat it goes, and comes again with the next */
+const rest = () => { clearTimeout(idle); idle = setTimeout(() => { if (open.size) return rest(); thread?.terminate(); thread = null; }, 30e3); };
 function call(m, take) {
-    if (!thread) { thread = new Worker(new URL('./coat_worker.js', import.meta.url), { type: 'module' }); thread.onmessage = async ({ data: d }) => { if (d.want) { let blob = null; try { const r = await fetch(d.want); if (r.ok) blob = await r.blob(); } catch { /* the painter hears of it */ } thread.postMessage({ give: d.want, blob }); return; } const j = open.get(d.id); open.delete(d.id); if (d.error) j.no(new Error(d.error)); else j.ok(d); }; thread.onerror = (e) => { for (const j of open.values()) j.no(new Error('coat_worker: ' + e.message)); open.clear(); }; }
+    if (!thread) { thread = new Worker(new URL('./coat_worker.js', import.meta.url), { type: 'module' }); thread.onmessage = async ({ data: d }) => { if (d.want) { let blob = null; try { const r = await fetch(d.want); if (r.ok) blob = await r.blob(); } catch { /* the painter hears of it */ } thread.postMessage({ give: d.want, blob }); return; } const j = open.get(d.id); open.delete(d.id); rest(); if (d.error) j.no(new Error(d.error)); else j.ok(d); }; thread.onerror = (e) => { for (const j of open.values()) j.no(new Error('coat_worker: ' + e.message)); open.clear(); }; }
     return new Promise((ok, no) => { open.set(++last, { ok, no }); thread.postMessage({ ...m, id: last }, take); });
 }
 const copy = async (im) => (im.data ? { data: im.data, width: im.width, height: im.height } : createImageBitmap(im, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }));
